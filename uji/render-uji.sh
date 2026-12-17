@@ -29,7 +29,9 @@ else
 fi
 
 LEBAR=720; TINGGI=1280; FPS=30; JUMLAH=30
-mulai=$(date +%s.%N)
+# date +%N tidak ada di macOS: pakai python3 kalau perlu
+detik() { case "$(date +%N)" in *N*|"") python3 -c "import time; print(time.time())" ;; *) date +%s.%N ;; esac; }
+mulai=$(detik)
 set +e
 # shellcheck disable=SC2086
 "$JAVA" ${JAVA_OPSI:-} -XX:+UseSerialGC -Djava.awt.headless=true \
@@ -41,7 +43,7 @@ set +e
       -start_number 0 "$FRAME/f%02d.png"
 kode=("${PIPESTATUS[@]}")
 set -e
-selesai=$(date +%s.%N)
+selesai=$(detik)
 
 if [ "${kode[0]}" != 0 ] || [ "${kode[1]}" != 0 ]; then
   echo "GAGAL: java=${kode[0]} ffmpeg=${kode[1]}" >&2
