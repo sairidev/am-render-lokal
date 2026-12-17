@@ -4,6 +4,10 @@ on:
   push:
   workflow_dispatch:
 
+concurrency:
+  group: uji-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   AM_VERSI: "5.6.4"
   AM_RILIS: "https://github.com/Comett1225/AbsentMotion/releases/download/v5.6.4"
@@ -136,12 +140,23 @@ jobs:
       - name: Banding dengan x64
         run: bash uji/banding-semua.sh frame-x64 frame-arm64 "$GITHUB_STEP_SUMMARY"
 
-      - name: Kompilasi AmRender.class (untuk mesin tanpa JDK)
+      - name: Siapkan aset rilis
         run: |
-          mkdir -p kelas
+          mkdir -p kelas rilis
           javac -nowarn --release 21 -d kelas -cp "arm64/AbsentMotion/lib/app/*" AmRender.java
-          (cd kelas && zip -q ../AmRender-kelas.zip AmRender*.class)
-          sha256sum AmRender-kelas.zip > AmRender-kelas.zip.sha256
+          (cd kelas && zip -q ../rilis/AmRender-kelas.zip AmRender*.class)
+          cp arm64/AbsentMotion-*-linux-arm64.tar.gz rilis/
+          tar -czf rilis/uji-paket.tar.gz uji/render-uji.sh uji/banding.py uji/adegan.xml uji/m/kotak.png frame-x64/f00.png frame-x64/f15.png frame-x64/f29.png
+          cp uji/uji-termux.sh rilis/
+          (cd rilis && sha256sum AbsentMotion-*-linux-arm64.tar.gz AmRender-kelas.zip uji-paket.tar.gz uji-termux.sh > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Uji bagian Debian dari uji-termux.sh (docker debian:trixie arm64)
+        run: |
+          docker run --rm -v "$PWD/rilis:/rilis:ro" -e AM_UJI_SUMBER=/rilis -e AM_UJI_DIR=/tmp/am-uji debian:trixie \
+            bash /rilis/uji-termux.sh --dalam | tee termux-ci.txt
+          laporan=$(tail -n 1 termux-ci.txt)
+          echo "uji-termux.sh --dalam (CI): \`$laporan\`" >> "$GITHUB_STEP_SUMMARY"
+          case "$laporan" in ARM64-OK*) ;; *) exit 1 ;; esac
 
       - uses: actions/upload-artifact@v4
         with:
@@ -150,10 +165,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: bundel-arm64
-          path: |
-            arm64/AbsentMotion-*-linux-arm64.tar.gz*
-            AmRender-kelas.zip*
+          name: rilis-arm64
+          path: rilis
           compression-level: 0
 
       - name: Terbitkan rilis uji v0.0.1-uji
@@ -163,7 +176,7 @@ jobs:
         run: |
           gh release view v0.0.1-uji >/dev/null 2>&1 || gh release create v0.0.1-uji --prerelease --title "v0.0.1-uji (uji kelayakan)" \
             --notes "Bundel AbsentMotion $AM_VERSI linux-arm64 untuk uji kelayakan render di HP (Termux) dan PC arm64. Dibangun dari sumber AbsentMotion tag v$AM_VERSI tanpa perubahan kode (Apache-2.0, lihat NOTICE). Bukan untuk dipakai sehari-hari."
-          gh release upload v0.0.1-uji --clobber arm64/AbsentMotion-*-linux-arm64.tar.gz arm64/AbsentMotion-*-linux-arm64.tar.gz.sha256 AmRender-kelas.zip AmRender-kelas.zip.sha256
+          gh release upload v0.0.1-uji --clobber rilis/*
 
   windows:
     needs: x64
