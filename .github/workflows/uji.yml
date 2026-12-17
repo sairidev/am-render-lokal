@@ -200,41 +200,37 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force unduh | Out-Null
-          foreach ($n in "AbsentMotion-$env:AM_VERSI-windows-x64.ampack", "AbsentMotion-$env:AM_VERSI-windows-x64-setup.exe", 'SHA256SUMS.txt') {
+          foreach ($n in "AbsentMotion-$env:AM_VERSI-windows-x64.ampack", 'SHA256SUMS.txt') {
             Invoke-WebRequest -UseBasicParsing -Uri "$env:AM_RILIS/$n" -OutFile "unduh\$n"
           }
           $daftar = Get-Content unduh\SHA256SUMS.txt
-          foreach ($n in "AbsentMotion-$env:AM_VERSI-windows-x64.ampack", "AbsentMotion-$env:AM_VERSI-windows-x64-setup.exe") {
+          foreach ($n in @("AbsentMotion-$env:AM_VERSI-windows-x64.ampack")) {
             $harap = (($daftar | Where-Object { $_ -match [regex]::Escape($n) + '$' }) -split '\s+')[0]
             $dapat = (Get-FileHash "unduh\$n" -Algorithm SHA256).Hash.ToLower()
             if ($harap -ne $dapat) { throw "sha256 $n beda: $dapat != $harap" }
             "OK $n"
           }
 
+      - name: Tes pembongkar .ampack
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File uji\tes_bongkar_ampack.ps1 -Paket "unduh\AbsentMotion-$env:AM_VERSI-windows-x64.ampack"
+
       - name: Bongkar ke folder berspasi
         shell: pwsh
         run: |
           $D = 'C:\am render uji\AbsentMotion'
-          New-Item -ItemType Directory -Force $D | Out-Null
-          $pak = (Resolve-Path "unduh\AbsentMotion-$env:AM_VERSI-windows-x64.ampack").Path
-          $cara = $null
-          tar -xf $pak -C $D 2>$null; if ($LASTEXITCODE -eq 0) { $cara = 'tar (zip)' }
-          if (-not $cara) { & 7z x -y "-o$D" $pak | Out-Null; if ($LASTEXITCODE -eq 0) { $cara = '7z' } }
-          if (-not $cara) {
-            $setup = (Resolve-Path "unduh\AbsentMotion-$env:AM_VERSI-windows-x64-setup.exe").Path
-            Start-Process $setup -ArgumentList '/S', "/D=$D" -Wait; $cara = 'setup.exe /S'
-          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File uji\bongkar-ampack.ps1 -Paket "unduh\AbsentMotion-$env:AM_VERSI-windows-x64.ampack" -Tujuan $D
+          if ($LASTEXITCODE -ne 0) { throw "bongkar gagal: $LASTEXITCODE" }
           $jar = Get-ChildItem $D -Recurse -Filter 'skiko-awt-*.jar' | Select-Object -First 1
-          if (-not $jar) { Get-ChildItem $D -Recurse -Depth 3 | Select-Object -First 60 FullName; throw 'jar skiko tidak ditemukan' }
+          if (-not $jar) { throw 'jar skiko tidak ditemukan' }
           $APP = $jar.DirectoryName
           "AM_APP=$APP" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          $ring = @("### Isi paket .ampack", "- cara bongkar: $cara", "- folder app: ``$($APP.Substring($D.Length))``")
-          Get-ChildItem $D -Recurse -Include *.dll, *.exe, release | Where-Object { $_.FullName -notmatch '\\runtime\\(bin|lib)\\.*\.dll$' } |
+          $ring = @("### Isi paket .ampack", "- folder app: ``$($APP.Substring($D.Length))``")
+          Get-ChildItem $D -Recurse -Include *.dll, *.exe, icudtl.dat, release | Where-Object { $_.FullName -notmatch '\\runtime\\(bin|lib)\\' } |
             ForEach-Object { $ring += "- ``$($_.FullName.Substring($D.Length))`` $($_.Length)" }
           $ring += "- runtime: " + ((Get-ChildItem $D -Recurse -Filter release | Select-Object -First 1 | Get-Content) -join ' ')
           $ring | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           $ring
-
       - name: Render dari C:\am render uji\
         shell: pwsh
         run: |
@@ -266,7 +262,7 @@ jobs:
 
   macos:
     needs: x64
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 60
     continue-on-error: true
     steps:

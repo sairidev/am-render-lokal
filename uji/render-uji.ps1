@@ -2,7 +2,7 @@
 # Pakai: powershell -File render-uji.ps1 -AM <folder-app-AbsentMotion> -Keluar <folder-keluar>
 #   <folder-app-AbsentMotion> = folder berisi *.jar dan resources\ (di bundel Windows: ...\app).
 #   Java 21+ dari $env:JAVA_HOME (atau $env:AM_JAVA untuk java render), ffmpeg dari PATH.
-# Frame dialirkan java -> ffmpeg lewat .NET (pipa PowerShell tidak aman untuk data biner).
+# Frame mentah java ditulis ke berkas sementara lalu diubah ffmpeg (pipa PowerShell/.NET tidak aman untuk data biner).
 param(
     [Parameter(Mandatory = $true)][string]$AM,
     [Parameter(Mandatory = $true)][string]$Keluar
@@ -41,24 +41,24 @@ try {
     $pj = New-Object Diagnostics.ProcessStartInfo
     $pj.FileName = $JAVA; $pj.Arguments = ($argJava | ForEach-Object { Kutip $_ }) -join ' '
     $pj.UseShellExecute = $false; $pj.RedirectStandardOutput = $true; $pj.RedirectStandardError = $true
-    $pf = New-Object Diagnostics.ProcessStartInfo
-    $pf.FileName = (Get-Command ffmpeg).Source; $pf.Arguments = ($argFf | ForEach-Object { Kutip $_ }) -join ' '
-    $pf.UseShellExecute = $false; $pf.RedirectStandardInput = $true
+    # Frame mentah ditulis ke berkas dulu: StandardInput .NET Framework menambah BOM UTF-8 (3 byte) di depan aliran.
+    $MENTAH = Join-Path $FRAME 'frame.raw'
+    $argFf[$argFf.IndexOf('-')] = $MENTAH
 
     $mulai = Get-Date
-    $ff = [Diagnostics.Process]::Start($pf)
     $jv = [Diagnostics.Process]::Start($pj)
     $galat = $jv.StandardError.ReadToEndAsync()
-    $jv.StandardOutput.BaseStream.CopyTo($ff.StandardInput.BaseStream)
-    $ff.StandardInput.Close()
-    $jv.WaitForExit(); $ff.WaitForExit()
-    $selesai = Get-Date
+    $fs = [IO.File]::Create($MENTAH)
+    try { $jv.StandardOutput.BaseStream.CopyTo($fs) } finally { $fs.Close() }
+    $jv.WaitForExit()
     [IO.File]::WriteAllText((Join-Path $KELUAR 'log.txt'), $galat.Result)
-
-    if ($jv.ExitCode -ne 0 -or $ff.ExitCode -ne 0) {
+    if ($jv.ExitCode -ne 0) {
         Write-Host ($galat.Result.Split("`n") | Select-Object -Last 30 | Out-String)
-        throw "GAGAL: java=$($jv.ExitCode) ffmpeg=$($ff.ExitCode)"
+        throw "GAGAL: java=$($jv.ExitCode)"
     }
+    $selesai = Get-Date
+    & (Get-Command ffmpeg).Source @argFf
+    if ($LASTEXITCODE -ne 0) { throw "GAGAL: ffmpeg=$LASTEXITCODE" }
     foreach ($n in '00', '15', '29') {
         $f = Join-Path $FRAME "f$n.png"
         if (-not (Test-Path $f)) { throw "GAGAL: frame $n tidak ada" }
