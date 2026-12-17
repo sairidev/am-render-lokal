@@ -1,0 +1,12 @@
+am-render-lokal
+Copyright 2026 SairiHost
+
+Berisi alat untuk merender proyek Alight Motion dengan mesin AbsentMotion.
+
+Based on AbsentMotion by the AbsentMotion authors, https://github.com/Comett1225/AbsentMotion
+AbsentMotion dilisensikan di bawah Apache License 2.0; salinan LICENSE dan NOTICE aslinya
+ada di folder lisensi-absentmotion/.
+
+Perubahan terhadap AbsentMotion: repo ini tidak mengubah kode sumber AbsentMotion. Bundel
+linux-arm64 yang diterbitkan di rilis dibangun dari tag v5.6.4 tanpa perubahan kode, dengan
+pustaka native dan runtime Java yang dikompilasi/diambil untuk arm64 (lihat bangun/).

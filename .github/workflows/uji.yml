@@ -1,0 +1,68 @@
+name: uji
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  AM_VERSI: "5.6.4"
+  AM_RILIS: "https://github.com/Comett1225/AbsentMotion/releases/download/v5.6.4"
+
+jobs:
+  x64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Pasang ffmpeg dan Pillow
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet pillow
+
+      - name: Tes banding.py
+        run: python3 uji/tes_banding.py
+
+      - name: Cache bundel AbsentMotion
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: am-x64
+          key: am-x64-${{ env.AM_VERSI }}
+
+      - name: Unduh dan periksa bundel linux-x86_64
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p unduh am-x64
+          cd unduh
+          curl -fsSLO "$AM_RILIS/AbsentMotion-$AM_VERSI-linux-x86_64.tar.gz"
+          curl -fsSLO "$AM_RILIS/SHA256SUMS.txt"
+          grep " AbsentMotion-$AM_VERSI-linux-x86_64.tar.gz\$" SHA256SUMS.txt | sha256sum -c -
+          tar -xzf "AbsentMotion-$AM_VERSI-linux-x86_64.tar.gz" -C ../am-x64
+
+      - name: Cari folder bundel
+        run: |
+          res=$(find am-x64 -type d -path '*/lib/app/resources' | head -n 1)
+          test -n "$res"
+          echo "AM_DIR=$(dirname "$(dirname "$(dirname "$res")")")" >> "$GITHUB_ENV"
+
+      - name: Render adegan uji
+        run: |
+          bash uji/render-uji.sh "$AM_DIR" frame-x64
+          echo "x64 detik/frame: $(cat frame-x64/waktu.txt)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Banding dengan acuan Jakarta
+        run: |
+          for n in 00 15 29; do
+            echo "f$n: $(python3 uji/banding.py uji/acuan/f$n.png frame-x64/f$n.png --min 35)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-x64
+          path: frame-x64

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Adegan uji buatan sendiri (bukan preset orang lain). 720x1280, 30 fps, 1 detik. -->
+<scene title="am-render-lokal uji" width="720" height="1280" exportWidth="720" exportHeight="1280" precompose="dynamicResolution" bgcolor="#ff000000" totalTime="1000" fps="30" retime="freeze" retimeAdaptFPS="false">
+  <shape id="1" startTime="0" endTime="1000" fillType="color" mediaFillMode="stretch" s=".rect">
+    <transform>
+      <location value="360.000000,640.000000,0.000000"/>
+    </transform>
+    <fillColor value="#ff1f5bff"/>
+    <property name="size" type="vec2" value="360.000000,640.000000"/>
+  </shape>
+  <shape id="2" startTime="0" endTime="1000" fillType="media" mediaFillMode="stretch" s=".rect" fillImage="m/kotak.png">
+    <transform>
+      <location value="360.000000,330.000000,0.000000"/>
+      <rotation>
+        <kf t="0.000000" v="0.000000"/>
+        <kf t="1.000000" v="30.000000" e="cubicBezier 0.0 0.0 0.58 1.0"/>
+      </rotation>
+    </transform>
+    <property name="size" type="vec2" value="200.000000,200.000000"/>
+  </shape>
+  <text id="3" startTime="0" endTime="1000" fillType="color" mediaFillMode="fill" size="40.000000" font="googlefonts?name=Roboto&amp;weight=900&amp;italic=0" wrapWidth="680" align="center">
+    <transform>
+      <location value="360.000000,660.000000,0.000000"/>
+    </transform>
+    <fillColor value="#ffffffff"/>
+    <content>SairiHost 123</content>
+  </text>
+  <shape id="4" startTime="0" endTime="1000" fillType="media" mediaFillMode="stretch" s=".rect" fillImage="m/kotak.png">
+    <transform>
+      <location>
+        <kf t="0.000000" v="160.000000,980.000000,0.000000"/>
+        <kf t="1.000000" v="560.000000,980.000000,0.000000" e="cubicBezier 0.42 0.0 0.58 1.0"/>
+      </location>
+    </transform>
+    <effect id="com.alightcreative.effects.gaussianblur" locallyApplied="false">
+      <property name="strength" type="float" value="0.150000"/>
+    </effect>
+    <effect id="com.alightcreative.effects.wavewarp2" locallyApplied="false">
+      <property name="a1d" type="float" value="60.000000"/>
+      <property name="a2d" type="float" value="0.000000"/>
+      <property name="m1" type="float" value="40.000000"/>
+      <property name="m2" type="float" value="0.000000"/>
+      <property name="phase" type="float">
+        <kf t="0.000000" v="0.000000"/>
+        <kf t="1.000000" v="1.000000"/>
+      </property>
+      <property name="damping" type="float" value="0.000000"/>
+      <property name="dampingSpace" type="float" value="0.000000"/>
+      <property name="dampingOrigin" type="float" value="0.500000"/>
+      <property name="screenSpace" type="bool" value="false"/>
+    </effect>
+    <effect id="com.alightcreative.effects.motionblur4" locallyApplied="false">
+      <property name="tune" type="float" value="1.000000"/>
+      <property name="usePos" type="bool" value="true"/>
+      <property name="useScale" type="bool" value="true"/>
+      <property name="useAngle" type="bool" value="true"/>
+    </effect>
+    <effect id="com.alightcreative.effects.oscillate3" locallyApplied="false">
+      <property name="angle" type="float" value="90.000000"/>
+      <property name="freq" type="float" value="1.800000"/>
+      <property name="mag" type="float" value="20.000000"/>
+      <property name="type" type="int" value="0"/>
+      <property name="phase" type="float" value="0.000000"/>
+      <property name="direction" type="int" value="0"/>
+    </effect>
+    <property name="size" type="vec2" value="130.000000,130.000000"/>
+  </shape>
+</scene>
