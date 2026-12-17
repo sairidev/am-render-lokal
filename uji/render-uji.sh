@@ -13,13 +13,20 @@ AKAR=$(cd "$DI_SINI/.." && pwd)
 APP="$AM/lib/app"
 
 if [ -n "${JAVA_HOME:-}" ]; then JAVA="$JAVA_HOME/bin/java"; JAVAC="$JAVA_HOME/bin/javac"; else JAVA=java; JAVAC=javac; fi
+# $AM_JAVA: java yang dipakai untuk render (mis. runtime di dalam bundel); javac tetap dari JDK.
+JAVA=${AM_JAVA:-$JAVA}
 [ -d "$APP/resources" ] || { echo "GAGAL: $APP/resources tidak ada" >&2; exit 1; }
 
-KELAS=$(mktemp -d)
 FRAME=$(mktemp -d)
-trap 'rm -rf "$KELAS" "$FRAME"' EXIT
-
-"$JAVAC" -nowarn -d "$KELAS" -cp "$APP/*" "$AKAR/AmRender.java"
+if [ -n "${AMRENDER_KELAS:-}" ]; then
+  # folder berisi AmRender.class yang sudah dikompilasi (untuk mesin tanpa JDK)
+  KELAS=$(cd "$AMRENDER_KELAS" && pwd)
+  trap 'rm -rf "$FRAME"' EXIT
+else
+  KELAS=$(mktemp -d)
+  trap 'rm -rf "$KELAS" "$FRAME"' EXIT
+  "$JAVAC" -nowarn --release 21 -d "$KELAS" -cp "$APP/*" "$AKAR/AmRender.java"
+fi
 
 LEBAR=720; TINGGI=1280; FPS=30; JUMLAH=30
 mulai=$(date +%s.%N)
