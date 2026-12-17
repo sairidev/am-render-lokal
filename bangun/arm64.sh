@@ -69,7 +69,8 @@ langkah "build libamdesktop.so"
 # Folder build dibuang dulu supaya pilihan kompiler tidak tertahan di CMakeCache lama.
 rm -rf "$SRC/pc/build/native-linux"
 ASM=clang FFAMP_DEPS="$DEPS" sh "$SRC/linux/build.sh"
-SO="$SRC/pc/build/native-linux/libamdesktop.so"
+# CMakeLists menaruh hasil di pc/build/native (atau native-<AM_ARCH>), bukan di folder build cmake
+SO="$SRC/pc/build/native/libamdesktop.so"
 [ -f "$SO" ] || { echo "GAGAL: $SO tidak ada" >&2; exit 1; }
 file "$SO"
 
