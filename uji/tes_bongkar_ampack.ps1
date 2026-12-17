@@ -17,13 +17,13 @@ try {
     # bukan paket
     $bukan = Join-Path $T 'bukan.ampack'; [IO.File]::WriteAllBytes($bukan, (New-Object byte[] 4096))
     $r = Jalankan $bukan (Join-Path $T 'x1')
-    Cek 'berkas bukan ampack ditolak' ($r.Kode -ne 0 -and $r.Teks -match 'bukan paket AMPACK01') $r.Teks
+    Cek 'berkas bukan ampack ditolak' ($r.Kode -ne 0 -and $r.Teks -match 'GAGAL: bukan paket AMPACK01') $r.Teks
 
     # paket rusak: ubah satu byte di tengah data
     $rusak = Join-Path $T 'rusak.ampack'; Copy-Item $Paket $rusak
     $fs = [IO.File]::Open($rusak, 'Open', 'ReadWrite'); $fs.Position = [long]($fs.Length / 2); $b = $fs.ReadByte(); $fs.Position -= 1; $fs.WriteByte(($b -bxor 0xFF)); $fs.Close()
     $r = Jalankan $rusak (Join-Path $T 'x2')
-    Cek 'paket rusak ditolak lewat sha256' ($r.Kode -ne 0 -and $r.Teks -match 'sha256 isi paket tidak cocok') $r.Teks
+    Cek 'paket rusak ditolak lewat sha256' ($r.Kode -ne 0 -and $r.Teks -match 'GAGAL: sha256 isi paket tidak cocok') $r.Teks
     Remove-Item $rusak
 
     # paket asli, ke folder berspasi

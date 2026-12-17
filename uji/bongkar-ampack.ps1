@@ -108,5 +108,11 @@ public static class AmPack {
 }
 '@
 New-Item -ItemType Directory -Force $Tujuan | Out-Null
-$hasil = [AmPack]::Bongkar((Resolve-Path $Paket).Path, (Resolve-Path $Tujuan).Path)
+try {
+    $hasil = [AmPack]::Bongkar((Resolve-Path $Paket).Path, (Resolve-Path $Tujuan).Path)
+} catch {
+    $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }
+    Write-Host "GAGAL: $($e.Message)"
+    exit 1
+}
 Write-Host "OK $hasil"

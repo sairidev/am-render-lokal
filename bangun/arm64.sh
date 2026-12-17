@@ -63,10 +63,12 @@ fi
 
 # 4. libamdesktop.so
 langkah "build libamdesktop.so"
-# clang, bukan gcc: assembler GNU menolak berkas NEON aarch64 FFamp (".size expression ... not constant").
+# C/C++ tetap gcc (seperti build resmi), tapi berkas assembly .S dirakit clang: assembler GNU menolak
+# berkas NEON aarch64 FFamp (".size expression ... not constant"); dengan clang untuk C++ semua,
+# FFamp reader.cpp gagal (std::copy_n tanpa <algorithm>).
 # Folder build dibuang dulu supaya pilihan kompiler tidak tertahan di CMakeCache lama.
 rm -rf "$SRC/pc/build/native-linux"
-CC=clang CXX=clang++ FFAMP_DEPS="$DEPS" sh "$SRC/linux/build.sh"
+ASM=clang FFAMP_DEPS="$DEPS" sh "$SRC/linux/build.sh"
 SO="$SRC/pc/build/native-linux/libamdesktop.so"
 [ -f "$SO" ] || { echo "GAGAL: $SO tidak ada" >&2; exit 1; }
 file "$SO"
