@@ -70,6 +70,108 @@ jobs:
           name: frame-x64
           path: frame-x64
 
+  agen:
+    needs: x64
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Pasang ffmpeg dan Pillow
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet pillow
+
+      - name: Cache bundel AbsentMotion
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: am-x64
+          key: am-x64-${{ env.AM_VERSI }}
+
+      - name: Unduh dan periksa bundel linux-x86_64
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p unduh am-x64
+          cd unduh
+          curl -fsSLO "$AM_RILIS/AbsentMotion-$AM_VERSI-linux-x86_64.tar.gz"
+          curl -fsSLO "$AM_RILIS/SHA256SUMS.txt"
+          grep " AbsentMotion-$AM_VERSI-linux-x86_64.tar.gz\$" SHA256SUMS.txt | sha256sum -c -
+          tar -xzf "AbsentMotion-$AM_VERSI-linux-x86_64.tar.gz" -C ../am-x64
+
+      - name: Tes unit agen
+        run: |
+          javac -nowarn -d k agen/AmAgen.java agen/UjiAgen.java
+          java -cp k UjiAgen | tee uji-unit.txt
+          tail -n 1 uji-unit.txt | grep -q 'SEMUA LULUS'
+
+      - name: Uji ujung agen dengan API palsu (x64)
+        run: |
+          res=$(find am-x64 -type d -path '*/lib/app/resources' | head -n 1)
+          bash uji/uji-agen.sh "$(dirname "$(dirname "$(dirname "$res")")")" keluar-agen | tee agen-ci.txt
+          tail -n 1 agen-ci.txt | grep -q AGEN-OK
+          echo "agen x64: \`$(grep 'detik_per_frame' agen-ci.txt | head -n 1)\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: agen-x64-log
+          path: |
+            keluar-agen/*/agen.txt
+            keluar-agen/*/api.txt
+            keluar-agen/*/catatan.json
+            keluar-agen/*/rumah/log.txt
+
+  agen-arm64:
+    needs: x64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Pasang ffmpeg dan Pillow
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-pil libfontconfig1 libfreetype6
+
+      - name: Unduh dan periksa bundel arm64 (rilis v0.0.1-uji)
+        run: |
+          mkdir -p unduh am-arm64
+          cd unduh
+          R=https://github.com/sairidev/am-render-lokal/releases/download/v0.0.1-uji
+          curl -fsSLO "$R/AbsentMotion-$AM_VERSI-linux-arm64.tar.gz"
+          curl -fsSLO "$R/SHA256SUMS.txt"
+          grep " AbsentMotion-$AM_VERSI-linux-arm64.tar.gz\$" SHA256SUMS.txt | sha256sum -c -
+          tar -xzf "AbsentMotion-$AM_VERSI-linux-arm64.tar.gz" -C ../am-arm64
+
+      - name: Uji ujung agen dengan API palsu (arm64)
+        run: |
+          res=$(find am-arm64 -type d -path '*/lib/app/resources' | head -n 1)
+          bash uji/uji-agen.sh "$(dirname "$(dirname "$(dirname "$res")")")" keluar-agen | tee agen-ci.txt
+          tail -n 1 agen-ci.txt | grep -q AGEN-OK
+          echo "agen arm64: \`$(grep 'detik_per_frame' agen-ci.txt | head -n 1)\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: agen-arm64-log
+          path: |
+            keluar-agen/*/agen.txt
+            keluar-agen/*/api.txt
+            keluar-agen/*/catatan.json
+            keluar-agen/*/rumah/log.txt
+
   arm64:
     needs: x64
     runs-on: ubuntu-24.04-arm
