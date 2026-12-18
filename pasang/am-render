@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# am-render: atur agen render Alight Motion di perangkat ini (dipasang oleh am.sh).
+#   am-render mulai      nyalakan agen di latar (otomatis jalan lagi setelah restart kalau sistem mendukung)
+#   am-render berhenti   matikan agen
+#   am-render status     tersambung atau tidak, sedang merender apa
+#   am-render log [-f]   catatan agen (-f: ikuti terus)
+#   am-render hapus      matikan agen lalu hapus semua berkasnya dari perangkat ini
+#   am-render versi
+# Letak: <rumah>/app/am-render, rumah bawaan ~/.am-render. Di Termux, berkas ini ada di dalam Debian (proot)
+# dan dipanggil oleh pembungkus $PREFIX/bin/am-render.
+AKAR=$(cd "$(dirname "$0")" && pwd)
+RUMAH=$(dirname "$AKAR")
+JAVA="$AKAR/jre-agen/bin/java"
+JAR="$AKAR/am-agen.jar"
+export AM_RUMAH="$RUMAH" AM_AKAR="$AKAR"
+PID="$RUMAH/agen.pid"
+UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+UNIT="$UNIT_DIR/am-render.service"
+PLIST="$HOME/Library/LaunchAgents/com.sairihost.am-render.plist"
+
+hidup() { [ -f "$PID" ] && kill -0 "$(cat "$PID" 2>/dev/null)" 2>/dev/null; }
+
+bisa_systemd() {
+  [ "$(uname -s)" = Linux ] && [ -z "${AM_TERMUX:-}" ] && command -v systemctl >/dev/null 2>&1 &&
+    systemctl --user show-environment >/dev/null 2>&1
+}
+
+# Agen dijalankan ulang kalau mati tidak wajar (mis. dimatikan sistem); berhenti kalau perangkat dihapus dari
+# panel / kode diganti (kode 3) atau belum tersambung (kode 1).
+jalan_ulang() {
+  echo $$ > "$PID"
+  anak=""
+  trap '[ -n "$anak" ] && kill "$anak" 2>/dev/null; rm -f "$PID"; exit 0' TERM INT HUP
+  while :; do
+    "$JAVA" -jar "$JAR" jalan &
+    anak=$!
+    wait "$anak"
+    k=$?
+    anak=""
+    case "$k" in 0 | 1 | 3) break ;; esac
+    sleep 10 &
+    wait $!
+  done
+  rm -f "$PID"
+}
+
+mulai() {
+  [ -f "$RUMAH/agen.json" ] || { echo "Belum tersambung. Jalankan lagi perintah pasang dari panel."; exit 1; }
+  if hidup; then echo "Agen sudah jalan."; return 0; fi
+  if bisa_systemd; then
+    mkdir -p "$UNIT_DIR"
+    cat > "$UNIT" <<EOF
+[Unit]
+Description=am-render (render Alight Motion untuk SairiHost)
+After=network-online.target
+
+[Service]
+ExecStart="$AKAR/am-render" jalan-ulang
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+EOF
+    if systemctl --user daemon-reload && systemctl --user enable --now am-render.service >/dev/null 2>&1; then
+      loginctl enable-linger "$(id -un)" >/dev/null 2>&1 ||
+        echo "Catatan: agen berhenti saat kamu keluar (logout). Supaya tetap jalan: sudo loginctl enable-linger $(id -un)"
+      echo "Agen jalan (systemd --user, otomatis jalan lagi setelah restart)."
+      return 0
+    fi
+    rm -f "$UNIT"
+    systemctl --user daemon-reload >/dev/null 2>&1
+    echo "systemd --user tidak bisa dipakai, agen dijalankan dengan cara biasa."
+  fi
+  if [ "$(uname -s)" = Darwin ]; then
+    mkdir -p "$(dirname "$PLIST")"
+    cat > "$PLIST" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.sairihost.am-render</string>
+  <key>ProgramArguments</key><array><string>$AKAR/am-render</string><string>jalan-ulang</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><false/>
+  <key>StandardOutPath</key><string>/dev/null</string>
+  <key>StandardErrorPath</key><string>/dev/null</string>
+</dict>
+</plist>
+EOF
+    launchctl unload "$PLIST" >/dev/null 2>&1
+    if launchctl load -w "$PLIST" >/dev/null 2>&1; then
+      echo "Agen jalan (LaunchAgent, otomatis jalan lagi setelah login)."
+      return 0
+    fi
+    rm -f "$PLIST"
+  fi
+  nohup "$AKAR/am-render" jalan-ulang >/dev/null 2>&1 &
+  echo "Agen jalan di latar."
+  [ -n "${AM_TERMUX:-}" ] || echo "Setelah komputer restart, jalankan lagi: am-render mulai"
+}
+
+berhenti() {
+  if [ -f "$UNIT" ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl --user disable --now am-render.service >/dev/null 2>&1
+  fi
+  if [ -f "$PLIST" ]; then launchctl unload -w "$PLIST" >/dev/null 2>&1; fi
+  if hidup; then
+    kill "$(cat "$PID")" 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do hidup || break; sleep 0.5; done
+  fi
+  rm -f "$PID"
+  echo "Agen berhenti."
+}
+
+hapus() {
+  berhenti >/dev/null
+  rm -f "$UNIT" "$PLIST"
+  command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload >/dev/null 2>&1
+  if [ -f "$HOME/.local/bin/am-render" ] && grep -qF "$AKAR/am-render" "$HOME/.local/bin/am-render"; then
+    rm -f "$HOME/.local/bin/am-render"
+  fi
+  # jaga-jaga: hanya hapus folder yang memang folder am-render
+  if [ -f "$RUMAH/app/am-render" ] && [ "$AKAR" = "$RUMAH/app" ]; then
+    rm -rf "$RUMAH"
+  fi
+  echo "am-render sudah dihapus dari perangkat ini. Hapus juga perangkat ini dari panel kalau belum."
+}
+
+case "${1:-}" in
+  mulai) mulai ;;
+  berhenti) berhenti ;;
+  status)
+    if hidup; then "$JAVA" -jar "$JAR" status; else
+      "$JAVA" -jar "$JAR" status | grep -v 'jalan dan tersambung'
+      echo "Agen tidak jalan. Nyalakan dengan: am-render mulai"
+    fi
+    ;;
+  log)
+    if [ "${2:-}" = -f ]; then tail -n 40 -f "$RUMAH/log.txt"; else tail -n "${2:-40}" "$RUMAH/log.txt" 2>/dev/null || echo "Belum ada catatan."; fi
+    ;;
+  hapus) hapus ;;
+  hidup) hidup ;;
+  jalan-ulang) jalan_ulang ;;
+  versi) echo "am-render 0.1.0"; "$JAVA" -jar "$JAR" versi ;;
+  *)
+    echo "Pakai: am-render mulai | berhenti | status | log [-f] | hapus | versi"
+    exit 2
+    ;;
+esac

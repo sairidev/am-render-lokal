@@ -265,7 +265,8 @@ public class AmAgen {
 
     static String java() {
         String exe = WINDOWS ? "java.exe" : "java";
-        for (Path p : List.of(AKAR.resolve("jre/bin/" + exe), AKAR.resolve("AbsentMotion/lib/runtime/bin/" + exe)))
+        // bundel x64/Windows resmi memakai runtime jpackage tanpa bin/java: jatuh ke Java milik agen (jre-agen)
+        for (Path p : List.of(AKAR.resolve("jre/bin/" + exe), AKAR.resolve("AbsentMotion/lib/runtime/bin/" + exe), AKAR.resolve("jre-agen/bin/" + exe)))
             if (Files.isExecutable(p)) return p.toString();
         return "java";
     }

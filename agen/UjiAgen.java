@@ -37,6 +37,22 @@ public class UjiAgen {
         cek(!AmAgen.namaAman("C:/x"), "namaAman tolak huruf drive");
         cek(AmAgen.namaAman("m/kotak.png") && AmAgen.namaAman("adegan.xml"), "namaAman terima nama biasa");
 
+        // java untuk render: jre/ dulu, lalu runtime bundel, lalu jre-agen/ (bundel x64 resmi tidak punya bin/java)
+        java.nio.file.Path akar = java.nio.file.Files.createTempDirectory("uji-akar");
+        AmAgen.AKAR = akar;
+        String exe = System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java";
+        java.nio.file.Path agenJava = akar.resolve("jre-agen/bin/" + exe);
+        java.nio.file.Files.createDirectories(agenJava.getParent());
+        java.nio.file.Files.writeString(agenJava, "");
+        agenJava.toFile().setExecutable(true);
+        java.nio.file.Files.createDirectories(akar.resolve("AbsentMotion/lib/runtime"));
+        cek(AmAgen.java().equals(agenJava.toString()), "java() pakai jre-agen kalau runtime bundel tanpa bin/java");
+        java.nio.file.Path jre = akar.resolve("jre/bin/" + exe);
+        java.nio.file.Files.createDirectories(jre.getParent());
+        java.nio.file.Files.writeString(jre, "");
+        jre.toFile().setExecutable(true);
+        cek(AmAgen.java().equals(jre.toString()), "java() utamakan jre/");
+
         System.out.println(gagal == 0 ? "SEMUA LULUS" : gagal + " GAGAL");
         System.exit(gagal == 0 ? 0 : 1);
     }
