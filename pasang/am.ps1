@@ -9,7 +9,7 @@
 & {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
-    $VERSI = '0.1.0'
+    $VERSI = '0.1.1'
     $AM_VERSI = '5.6.4'
     function Pilih($a, $b) { if ([string]::IsNullOrWhiteSpace($a)) { $b } else { $a.TrimEnd('/') } }
     $RILIS = Pilih $env:AM_RILIS "https://github.com/sairidev/am-render-lokal/releases/download/v$VERSI"

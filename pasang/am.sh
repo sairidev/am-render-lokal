@@ -8,7 +8,7 @@
 #   AM-RENDER-GAGAL <alasan>
 # Env (untuk uji): AM_API, AM_RILIS, AM_RESMI (rilis AbsentMotion), AM_TEMURIN (API Adoptium), AM_NAMA, AM_RUMAH.
 
-VERSI=0.1.0
+VERSI=0.1.1
 AM_VERSI=5.6.4
 RILIS=${AM_RILIS:-https://github.com/sairidev/am-render-lokal/releases/download/v$VERSI}
 RESMI=${AM_RESMI:-https://github.com/Comett1225/AbsentMotion/releases/download/v$AM_VERSI}
@@ -138,9 +138,11 @@ pasang_bundel() { # os arch
 # Java untuk menjalankan agen (Temurin 21 JRE, runtime bundel tidak punya java.net.http). Render memakai
 # runtime bundel kalau punya bin/java (bundel arm64 kita), selain itu Java ini juga (lihat AmAgen.java()).
 pasang_java() { # os arch
-  local j link sha java
+  local j baris link sha java
   j=$(curl -fsSL "$ADOPTIUM?architecture=$2&image_type=jre&os=$1&vendor=eclipse") || gagal "tidak bisa menghubungi api.adoptium.net (unduhan Java)"
-  read -r link sha < <(printf '%s\n' "$j" | awk -F'"' '/"checksum":/ { c = $4 } /"link":/ && $4 ~ /\.tar\.gz$/ { print $4, c; exit }')
+  # Tanpa "<(...)": Debian di proot-distro (Termux) tidak punya /dev/fd.
+  baris=$(printf '%s\n' "$j" | awk -F'"' '/"checksum":/ { c = $4 } /"link":/ && $4 ~ /\.tar\.gz$/ { print $4, c; exit }')
+  link=${baris%% *}; sha=${baris##* }
   [ -n "$link" ] && [ ${#sha} = 64 ] || gagal "data unduhan Java dari Adoptium tidak terbaca"
   if sudah java "$sha" && [ -x "$AKAR/jre-agen/bin/java" ]; then info "Java sudah terpasang"; else
     info "unduh Java 21 (Temurin, sekali saja)"

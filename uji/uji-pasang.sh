@@ -22,6 +22,8 @@ for _ in $(seq 50); do grep -q '^PORT' "$K/api.txt" 2>/dev/null && break; sleep 
 port=$(awk '/^PORT/{print $2}' "$K/api.txt")
 [ -n "$port" ] || { cat "$K/api.txt"; exit 1; }
 export AM_API="http://127.0.0.1:$port" AM_RILIS="file://$RIL"
+# Debian di proot-distro (HP sungguhan, 2026-12-18) tidak punya /dev/fd: "<(...)" gagal di sana. Tiru itu.
+if [ -n "${AM_TERMUX:-}" ] && [ -L /dev/fd ]; then rm -f /dev/fd; fi
 
 echo "== pasang dengan kode UJI (seperti: curl ... | bash -s KODE)"
 set +e
