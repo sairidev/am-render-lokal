@@ -95,7 +95,8 @@ switch ($Perintah) {
         else { Get-Content $f -Tail 40 | ForEach-Object { Write-Host $_ } }
     }
     'hapus' { $kode = Hapus }
-    'versi' { Write-Host 'am-render 0.2.0'; & $JAVA -jar $JAR versi }
+    'versi' { Write-Host 'am-render 0.2.1'; & $JAVA -jar $JAR versi }
+    'cek' { & $JAVA -jar $JAR cek; exit $LASTEXITCODE }
     default { Write-Host 'Pakai: am-render mulai | berhenti | status | log [-f] | hapus | versi'; $kode = 2 }
 }
 exit $kode

@@ -43,6 +43,31 @@ grep -q '^AM-RENDER-SIAP ' "$K/sesi2.txt" || { echo "sesi kedua tidak siap"; exi
 cmp -s "$AM_DRIVE/agen.json" "$HOME/.am-render/agen.json" || { echo "agen.json tidak dipulihkan dari Drive"; exit 1; }
 grep -q '"sambung": 1[,}]' "$K/catatan.json" || { echo "sambung dipanggil lagi (perangkat ganda)"; cat "$K/catatan.json"; exit 1; }
 
+echo "== sel dijalankan lagi dengan KODE lama masih terisi: sambungan dari Drive dipakai, tanpa perangkat ganda"
+"$AR" berhenti
+set +e
+bash "$REPO/colab/jalan.sh" SUDAHDIPAKAI 2>&1 | tee "$K/sesi2b.txt"
+k=${PIPESTATUS[0]}
+set -e
+[ "$k" = 0 ] || { echo "jalan.sh dengan kode lama keluar $k"; exit 1; }
+grep -q '^AM-RENDER-SIAP ' "$K/sesi2b.txt" || { echo "kode lama + Drive harus tetap siap"; exit 1; }
+grep -q '"sambung": 1[,}]' "$K/catatan.json" || { echo "sambung dipanggil lagi (perangkat ganda)"; cat "$K/catatan.json"; exit 1; }
+
+echo "== perangkat dihapus saat sel memantau: pemantauan berhenti dengan pesan jelas, agen.json di Drive dibuang"
+"$AR" berhenti
+set +e
+AM_PANTAU_DETIK=2 timeout 240 bash "$REPO/colab/jalan.sh" "" > "$K/sesi2c.txt" 2>&1 &
+pj=$!
+for _ in $(seq 120); do grep -q '^AM-RENDER-SIAP ' "$K/sesi2c.txt" && break; sleep 1; done
+touch "$K/dihapus"
+wait $pj
+k=$?
+set -e
+cat "$K/sesi2c.txt"
+[ "$k" = 3 ] || { echo "pemantauan harus berhenti dengan kode 3, dapat $k"; exit 1; }
+grep -q 'AM-RENDER-GAGAL Perangkat ini sudah dihapus dari daftar' "$K/sesi2c.txt" || { echo "pesan perangkat dihapus hilang"; exit 1; }
+[ ! -e "$AM_DRIVE/agen.json" ] || { echo "agen.json mati masih di Drive"; exit 1; }
+
 echo "== tanpa kode dan Drive kosong: pesan jelas"
 "$AR" berhenti
 rm -f "$HOME/.am-render/agen.json" "$AM_DRIVE/agen.json"

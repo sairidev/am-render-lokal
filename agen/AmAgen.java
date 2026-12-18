@@ -34,7 +34,7 @@ import java.util.zip.ZipInputStream;
  * Data agen: ~/.am-render (env AM_RUMAH): agen.json, status.json, log.txt, kerja/.
  */
 public class AmAgen {
-    static final String VERSI = "0.2.0";
+    static final String VERSI = "0.2.1";
     static final String API_BAWAAN = "https://api.sairihost.com";
     static final int BAGIAN = 8 << 20;
     static final int KABAR_DETIK = 15;
@@ -302,9 +302,10 @@ public class AmAgen {
             case "sambung" -> System.exit(sambung(a));
             case "jalan" -> System.exit(jalan());
             case "status" -> System.exit(status());
+            case "cek" -> System.exit(cek());
             case "versi" -> System.out.println("am-agen " + VERSI);
             default -> {
-                System.out.println("Pakai: am-agen sambung KODE [--api URL] [--nama NAMA] | jalan | status | versi");
+                System.out.println("Pakai: am-agen sambung KODE [--api URL] [--nama NAMA] | jalan | status | cek | versi");
                 System.exit(2);
             }
         }
@@ -371,6 +372,33 @@ public class AmAgen {
         simpanKonfig();
         System.out.println("Tersambung sebagai " + nama);
         return 0;
+    }
+
+    /**
+     * Apakah sambungan di agen.json masih berlaku di server? Tanpa efek samping: kabar untuk job yang tidak ada
+     * dijawab {batal:true} kalau token sah, 401 kalau perangkat sudah dihapus / kode diganti.
+     * Keluar: 0 sah, 1 belum tersambung, 3 dihapus, 4 server tidak terjangkau / jawaban lain.
+     */
+    static int cek() throws InterruptedException {
+        if (!muatKonfig()) {
+            System.out.println("Belum tersambung.");
+            return 1;
+        }
+        try {
+            Jawab j = mintaJson("POST", "/api/am/perangkat/kabar", Map.of("job", "0".repeat(20)), Duration.ofSeconds(20));
+            if (j.status == 200) {
+                System.out.println("Tersambung sebagai " + teks(konfig, "nama"));
+                return 0;
+            }
+            System.out.println("Server menjawab " + j.status + ": " + j.pesan());
+            return 4;
+        } catch (Dihapus e) {
+            System.out.println("DIHAPUS: " + e.getMessage());
+            return KELUAR_DIHAPUS;
+        } catch (IOException e) {
+            System.out.println("Tidak bisa menghubungi server (" + e.getClass().getSimpleName() + ")");
+            return 4;
+        }
     }
 
     static int status() throws IOException {

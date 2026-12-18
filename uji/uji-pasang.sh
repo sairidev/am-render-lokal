@@ -77,14 +77,40 @@ st=$("$AR" status 2>&1 || true)
 case "$st" in "Perangkat: "*) ;; *) echo "status tidak menampilkan perangkat: $st"; exit 1 ;; esac
 for _ in $(seq 30); do "$AR" hidup || break; sleep 1; done
 
-echo "== pasang ulang dengan kode salah (bundel tidak diunduh ulang)"
+echo "== jalankan lagi dengan kode lama masih terisi (sel Colab / perintah yang sama): sambungan lama dipakai, tanpa perangkat ganda"
+set +e
+bash -s SUDAHDIPAKAI < "$REPO/pasang/am.sh" > "$K/pasang-kode-lama.txt" 2>&1
+set -e
+cat "$K/pasang-kode-lama.txt"
+case "$(tail -n 1 "$K/pasang-kode-lama.txt")" in "AM-RENDER-SIAP "?* | "AM-RENDER-DALAM-OK "?*) ;; *) echo "kode lama + agen.json sah harus tetap siap"; exit 1 ;; esac
+grep -q 'kode tidak dipakai' "$K/pasang-kode-lama.txt" || { echo "tidak ada kabar kode tidak dipakai"; exit 1; }
+grep -q '"sambung": 1[,}]' "$K/catatan.json" || { echo "sambung dipanggil lagi (perangkat ganda)"; cat "$K/catatan.json"; exit 1; }
+for _ in $(seq 30); do "$AR" hidup || break; sleep 1; done
+
+echo "== perangkat dihapus dari panel, jalankan lagi tanpa kode: pesan jelas, bukan SIAP"
+touch "$K/dihapus"
+set +e
+bash -s < "$REPO/pasang/am.sh" > "$K/pasang-dihapus.txt" 2>&1
+set -e
+cat "$K/pasang-dihapus.txt"
+[ "$(tail -n 1 "$K/pasang-dihapus.txt")" = "AM-RENDER-GAGAL Perangkat ini sudah dihapus dari daftar. Minta kode baru (ketik .amsetup di WhatsApp, atau salin dari panel) lalu jalankan lagi dengan kode itu" ] || { echo "pesan perangkat dihapus tidak sesuai"; exit 1; }
+
+echo "== perangkat dihapus + kode salah: gagal sebelum unduhan besar, dengan petunjuk minta kode baru"
 set +e
 bash -s SALAH < "$REPO/pasang/am.sh" > "$K/pasang2.txt" 2>&1
 set -e
 cat "$K/pasang2.txt"
-[ "$(tail -n 1 "$K/pasang2.txt")" = "AM-RENDER-GAGAL Kode salah atau sudah diganti" ] || { echo "pesan kode salah tidak sesuai"; exit 1; }
-grep -q 'AbsentMotion sudah terpasang' "$K/pasang2.txt" || { echo "bundel diunduh ulang"; exit 1; }
+[ "$(tail -n 1 "$K/pasang2.txt")" = "AM-RENDER-GAGAL Kode salah atau sudah diganti. Kode berlaku 10 menit dan sekali pakai: minta kode baru (ketik .amsetup di WhatsApp, atau salin dari panel) lalu jalankan lagi. Yang sudah diunduh tidak diunduh ulang" ] || { echo "pesan kode salah tidak sesuai"; exit 1; }
+if grep -q 'unduh AbsentMotion\|AbsentMotion sudah terpasang' "$K/pasang2.txt"; then echo "sambung harus dicoba sebelum bundel AbsentMotion"; exit 1; fi
 
+echo "== perangkat dihapus + kode baru: tersambung lagi"
+set +e
+bash -s UJI < "$REPO/pasang/am.sh" > "$K/pasang-baru.txt" 2>&1
+set -e
+cat "$K/pasang-baru.txt"
+case "$(tail -n 1 "$K/pasang-baru.txt")" in "AM-RENDER-SIAP "?* | "AM-RENDER-DALAM-OK "?*) ;; *) echo "kode baru setelah dihapus harus siap"; exit 1 ;; esac
+grep -q '"sambung": 2[,}]' "$K/catatan.json" || { echo "sambung harus dipanggil sekali lagi"; cat "$K/catatan.json"; exit 1; }
+for _ in $(seq 30); do "$AR" hidup || break; sleep 1; done
 echo "== hapus"
 "$AR" hapus
 [ ! -e "$HOME/.am-render" ] || { echo "~/.am-render masih ada"; exit 1; }
@@ -95,6 +121,6 @@ set +e
 bash -s < "$REPO/pasang/am.sh" > "$K/pasang3.txt" 2>&1
 set -e
 cat "$K/pasang3.txt"
-[ "$(tail -n 1 "$K/pasang3.txt")" = "AM-RENDER-GAGAL kode perangkat tidak ada. Salin perintah lengkap dari panel" ] || { echo "pesan tanpa kode tidak sesuai"; exit 1; }
+[ "$(tail -n 1 "$K/pasang3.txt")" = "AM-RENDER-GAGAL kode perangkat tidak ada. Salin perintah lengkap dari panel, atau ketik .amsetup di WhatsApp" ] || { echo "pesan tanpa kode tidak sesuai"; exit 1; }
 [ ! -e "$HOME/.am-render" ] || { echo "~/.am-render dibuat padahal tanpa kode"; exit 1; }
 echo "PASANG-OK"

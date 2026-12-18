@@ -9,7 +9,7 @@
 #   AM-RENDER-GAGAL <alasan>
 # Env (untuk uji): AM_API, AM_RILIS, AM_RESMI (rilis AbsentMotion), AM_TEMURIN (API Adoptium), AM_NAMA, AM_RUMAH.
 
-VERSI=0.2.0
+VERSI=0.2.1
 AM_VERSI=5.6.4
 RILIS=${AM_RILIS:-https://github.com/sairidev/am-render-lokal/releases/download/v$VERSI}
 RESMI=${AM_RESMI:-https://github.com/Comett1225/AbsentMotion/releases/download/v$AM_VERSI}
@@ -159,19 +159,34 @@ pasang_java() { # os arch
   fi
 }
 
-TANPA_KODE="kode perangkat tidak ada. Salin perintah lengkap dari panel"
+TANPA_KODE="kode perangkat tidak ada. Salin perintah lengkap dari panel, atau ketik .amsetup di WhatsApp"
+DIHAPUS="Perangkat ini sudah dihapus dari daftar. Minta kode baru (ketik .amsetup di WhatsApp, atau salin dari panel) lalu jalankan lagi dengan kode itu"
+PETUNJUK_KODE="Kode berlaku 10 menit dan sekali pakai: minta kode baru (ketik .amsetup di WhatsApp, atau salin dari panel) lalu jalankan lagi. Yang sudah diunduh tidak diunduh ulang"
 
 # agen.json berisi token: perangkat ini sudah pernah tersambung (mis. sesi Colab baru dari Google Drive)
 punya_token() { grep -q '"token"' "$1" 2>/dev/null; }
 
 sambung() {
   local out k pesan
-  if [ -z "$KODE" ]; then
-    NAMA_AKHIR=$("$AKAR/jre-agen/bin/java" -jar "$AKAR/am-agen.jar" status 2>/dev/null | sed -n 's/^Perangkat: \(.*\) (.*)$/\1/p' | head -n 1)
-    [ -n "$NAMA_AKHIR" ] || NAMA_AKHIR="perangkat ini"
-    echo "Sudah tersambung sebelumnya, sambungan lama dipakai lagi."
-    return 0
+  # Sudah pernah tersambung (agen.json dari Drive, atau perintah yang sama dijalankan lagi): kalau sambungannya
+  # masih berlaku, pakai lagi walaupun kode diisi (kode sekali pakai sudah terpakai; kode owner akan menambah
+  # perangkat ganda). Kalau perangkatnya sudah dihapus, buang agen.json lalu pakai kode baru.
+  if punya_token "$RUMAH/agen.json"; then
+    "$AKAR/jre-agen/bin/java" -jar "$AKAR/am-agen.jar" cek >/dev/null 2>&1
+    k=$?
+    if [ "$k" = 3 ]; then
+      [ -n "$KODE" ] || gagal "$DIHAPUS"
+      rm -f "$RUMAH/agen.json"
+    else
+      # 0 = sah; 4 = server tidak terjangkau: agen mencoba lagi sendiri saat jalan
+      NAMA_AKHIR=$("$AKAR/jre-agen/bin/java" -jar "$AKAR/am-agen.jar" status 2>/dev/null | sed -n 's/^Perangkat: \(.*\) (.*)$/\1/p' | head -n 1)
+      [ -n "$NAMA_AKHIR" ] || NAMA_AKHIR="perangkat ini"
+      echo "Sudah tersambung sebelumnya, sambungan lama dipakai lagi."
+      [ -z "$KODE" ] || echo "Catatan: kode tidak dipakai karena perangkat ini sudah tersambung. Untuk pindah ke kode lain, jalankan dulu: am-render hapus"
+      return 0
+    fi
   fi
+  [ -n "$KODE" ] || gagal "$TANPA_KODE"
   if [ -n "$NAMA" ]; then
     out=$("$AKAR/jre-agen/bin/java" -jar "$AKAR/am-agen.jar" sambung "$KODE" --api "$API" --nama "$NAMA" 2>&1)
   else
@@ -180,12 +195,12 @@ sambung() {
   k=$?
   if [ "$k" != 0 ]; then
     pesan=$(printf '%s\n' "$out" | sed -n 's/^GAGAL: //p' | tail -n 1)
+    case "$pesan" in Kode*) pesan="$pesan. $PETUNJUK_KODE" ;; esac
     [ -n "$pesan" ] || pesan="tidak bisa menghubungi $API ($(printf '%s\n' "$out" | grep -v '^[[:space:]]*at ' | tail -n 1))"
     gagal "$pesan"
   fi
   NAMA_AKHIR=$(printf '%s\n' "$out" | sed -n 's/^Tersambung sebagai //p' | tail -n 1)
 }
-
 # Bagian utama: Linux, Mac, atau Debian di dalam proot milik Termux (AM_TERMUX=1)
 dalam() {
   set -o pipefail
@@ -213,10 +228,10 @@ dalam() {
   curl -fsSL "$RILIS/SHA256SUMS.txt" -o "$T/kita.txt" || gagal "unduh daftar rilis gagal (cek internet)"
   pasang_kecil
   pasang_java "$os" "$arch"
-  pasang_bundel "$os" "$arch"
-
+  # sambung sebelum unduhan terbesar (AbsentMotion): kode pengguna hanya berlaku 10 menit
   info "sambungkan ke SairiHost"
   sambung
+  pasang_bundel "$os" "$arch"
   if [ -n "${AM_TERMUX:-}" ]; then
     [ -n "${AM_PASANG_DIR:-}" ] && printf '%s\n' "$NAMA_AKHIR" > "$AM_PASANG_DIR/hasil"
     echo
@@ -258,7 +273,7 @@ luar_termux() {
   rm -rf "$K" && mkdir -p "$K" || gagal "tidak bisa membuat folder $K"
   trap 'rm -rf "$K"' EXIT
   {
-    declare -p VERSI AM_VERSI RILIS RESMI ADOPTIUM API KODE NAMA TANPA_KODE
+    declare -p VERSI AM_VERSI RILIS RESMI ADOPTIUM API KODE NAMA TANPA_KODE DIHAPUS PETUNJUK_KODE
     declare -f
     echo 'export AM_TERMUX=1 AM_PASANG_DIR=/am-pasang'
     echo 'dalam'

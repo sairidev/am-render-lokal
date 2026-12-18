@@ -5,6 +5,7 @@
 #   am-render status     tersambung atau tidak, sedang merender apa
 #   am-render log [-f]   catatan agen (-f: ikuti terus)
 #   am-render hapus      matikan agen lalu hapus semua berkasnya dari perangkat ini
+#   am-render cek        sambungan masih berlaku di server? (keluar 0 sah, 3 perangkat dihapus)
 #   am-render versi
 # Letak: <rumah>/app/am-render, rumah bawaan ~/.am-render. Di Termux, berkas ini ada di dalam Debian (proot)
 # dan dipanggil oleh pembungkus $PREFIX/bin/am-render.
@@ -142,7 +143,8 @@ case "${1:-}" in
   hapus) hapus ;;
   hidup) hidup ;;
   jalan-ulang) jalan_ulang ;;
-  versi) echo "am-render 0.2.0"; "$JAVA" -jar "$JAR" versi ;;
+  versi) echo "am-render 0.2.1"; "$JAVA" -jar "$JAR" versi ;;
+  cek) "$JAVA" -jar "$JAR" cek ;;
   *)
     echo "Pakai: am-render mulai | berhenti | status | log [-f] | hapus | versi"
     exit 2

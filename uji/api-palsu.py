@@ -9,6 +9,7 @@ Rute sama dengan API asli (amplop {status, result} / {status:false, message}):
   GET  /api/am/perangkat/berkas   zip adegan uji (uji/adegan.xml + uji/m/kotak.png + info.json)
   POST /api/am/perangkat/kabar    dicatat; --batal: kabar pertama job A dijawab batal
   POST /api/am/perangkat/video    bagian disambung jadi DIR/video-<job>.mp4
+Berkas DIR/dihapus ada = perangkat dihapus dari panel: semua rute bertoken menjawab 401 (sambung baru menghapusnya).
 Mencetak "PORT <n>" lalu menulis catatan ke DIR/catatan.json setiap ada kejadian.
 """
 import argparse
@@ -85,8 +86,10 @@ class Penangan(http.server.BaseHTTPRequestHandler):
             with kunci:
                 catatan['sambung'] += 1
                 simpan()
+            if os.path.exists(os.path.join(opsi.keluar, 'dihapus')):
+                os.remove(os.path.join(opsi.keluar, 'dihapus'))
             return self.kirim(200, {'token': TOKEN, 'id': 'dev1'})
-        if self.headers.get('X-Perangkat') != TOKEN:
+        if self.headers.get('X-Perangkat') != TOKEN or os.path.exists(os.path.join(opsi.keluar, 'dihapus')):
             return self.kirim(401, 'Perangkat ini sudah tidak tersambung. Sambungkan ulang dari panel.')
         with kunci:
             if u.path == '/api/am/perangkat/kerja':

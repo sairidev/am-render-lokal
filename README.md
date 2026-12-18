@@ -33,8 +33,13 @@ latar. Di Termux, semuanya dipasang di Debian (proot-distro); biarkan Termux tet
     am-render berhenti   matikan agen
     am-render mulai      nyalakan agen lagi
     am-render hapus      hapus semua berkas am-render dari perangkat ini
+    am-render cek        sambungan masih berlaku? (keluar 3 = perangkat sudah dihapus dari daftar)
 
 Setelah `hapus`, hapus juga perangkatnya dari panel.
+
+Menjalankan lagi perintah pasang yang sama aman: kalau perangkat ini masih tersambung, sambungan
+lama dipakai dan kodenya tidak dipakai (tidak ada perangkat ganda). Kalau perangkatnya sudah
+dihapus dari daftar, minta kode baru (`.amsetup` di WhatsApp atau dari panel) lalu jalankan lagi.
 
 ## Isi repo
 

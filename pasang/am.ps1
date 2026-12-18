@@ -9,7 +9,7 @@
 & {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
-    $VERSI = '0.2.0'
+    $VERSI = '0.2.1'
     $AM_VERSI = '5.6.4'
     function Pilih($a, $b) { if ([string]::IsNullOrWhiteSpace($a)) { $b } else { $a.TrimEnd('/') } }
     $RILIS = Pilih $env:AM_RILIS "https://github.com/sairidev/am-render-lokal/releases/download/v$VERSI"
@@ -81,7 +81,7 @@
 
     try {
         $KODE = ("$env:AM_KODE" -replace '\s', '').ToUpper()
-        if (-not $KODE) { Gagal 'kode perangkat tidak ada. Salin perintah lengkap dari panel' }
+        if (-not $KODE) { Gagal 'kode perangkat tidak ada. Salin perintah lengkap dari panel, atau ketik .amsetup di WhatsApp' }
         if ($KODE -notmatch '^[A-Z0-9]+$') { Gagal 'kode perangkat tidak valid. Salin perintah lengkap dari panel' }
         if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') {
             Gagal 'Windows ini belum didukung (perlu Windows 64-bit x86)'
@@ -118,6 +118,40 @@
                 Tandai 'java' $pk.checksum
             }
 
+            # Sambung sebelum unduhan besar (ffmpeg, AbsentMotion): kode pengguna hanya berlaku 10 menit.
+            # Sudah pernah tersambung dan sambungannya masih berlaku: pakai lagi (perintah yang sama dijalankan
+            # lagi; kode sekali pakai sudah terpakai). Perangkat sudah dihapus: buang agen.json, pakai kode ini.
+            Info 'sambungkan ke SairiHost'
+            $javaAgen = Join-Path $AKAR 'jre-agen\bin\java.exe'
+            $agenJson = Join-Path $RUMAH 'agen.json'
+            $nama = $null
+            if ((Test-Path $agenJson) -and ((Get-Content -Raw $agenJson) -match '"token"')) {
+                $c = Jalan $javaAgen @('-jar', (Join-Path $AKAR 'am-agen.jar'), 'cek')
+                if ($c.kode -eq 3) { Remove-Item -Force -LiteralPath $agenJson }
+                else {
+                    $nama = (($c.teks -split "`r?`n") | Where-Object { $_ -like 'Tersambung sebagai *' } | Select-Object -Last 1)
+                    $nama = if ($nama) { $nama.Substring(19).Trim() } else { $env:COMPUTERNAME }
+                    Write-Host 'Sudah tersambung sebelumnya, sambungan lama dipakai lagi.'
+                    Write-Host 'Catatan: kode tidak dipakai karena perangkat ini sudah tersambung. Untuk pindah ke kode lain, jalankan dulu: am-render hapus'
+                }
+            }
+            if (-not $nama) {
+                $arg = @('-jar', (Join-Path $AKAR 'am-agen.jar'), 'sambung', $KODE, '--api', $API)
+                if ($env:AM_NAMA) { $arg += @('--nama', $env:AM_NAMA) }
+                $r = Jalan $javaAgen $arg
+                if ($r.kode -ne 0) {
+                    $m = ($r.teks -split "`r?`n") | Where-Object { $_ -like 'GAGAL: *' } | Select-Object -Last 1
+                    if ($m) {
+                        $m = $m.Substring(7).Trim()
+                        if ($m.StartsWith('Kode')) { $m = "$m. Kode berlaku 10 menit dan sekali pakai: minta kode baru (ketik .amsetup di WhatsApp, atau salin dari panel) lalu jalankan lagi. Yang sudah diunduh tidak diunduh ulang" }
+                        Gagal $m
+                    }
+                    $akhir = ($r.teks -split "`r?`n") | Where-Object { $_.Trim() -and $_ -notmatch '^\s+at ' } | Select-Object -Last 1
+                    Gagal "tidak bisa menghubungi $API ($akhir)"
+                }
+                $nama = (($r.teks -split "`r?`n") | Where-Object { $_ -like 'Tersambung sebagai *' } | Select-Object -Last 1)
+                $nama = if ($nama) { $nama.Substring(19).Trim() } else { $env:COMPUTERNAME }
+            }
             $sf = ((Teks "$FFMPEG.sha256" 'sha256 ffmpeg').Trim() -split '\s+')[0]
             if ($sf.Length -ne 64) { Gagal 'sha256 ffmpeg tidak terbaca' }
             if ((Sudah 'ffmpeg' $sf) -and (Test-Path (Join-Path $AKAR 'ffmpeg\bin\ffmpeg.exe'))) { Info 'ffmpeg sudah terpasang' } else {
@@ -144,19 +178,6 @@
         } finally {
             if (Test-Path $T) { Remove-Item -Recurse -Force -LiteralPath $T -ErrorAction SilentlyContinue }
         }
-
-        Info 'sambungkan ke SairiHost'
-        $arg = @('-jar', (Join-Path $AKAR 'am-agen.jar'), 'sambung', $KODE, '--api', $API)
-        if ($env:AM_NAMA) { $arg += @('--nama', $env:AM_NAMA) }
-        $r = Jalan (Join-Path $AKAR 'jre-agen\bin\java.exe') $arg
-        if ($r.kode -ne 0) {
-            $m = ($r.teks -split "`r?`n") | Where-Object { $_ -like 'GAGAL: *' } | Select-Object -Last 1
-            if ($m) { Gagal $m.Substring(7).Trim() }
-            $akhir = ($r.teks -split "`r?`n") | Where-Object { $_.Trim() -and $_ -notmatch '^\s+at ' } | Select-Object -Last 1
-            Gagal "tidak bisa menghubungi $API ($akhir)"
-        }
-        $nama = (($r.teks -split "`r?`n") | Where-Object { $_ -like 'Tersambung sebagai *' } | Select-Object -Last 1)
-        $nama = if ($nama) { $nama.Substring(19).Trim() } else { $env:COMPUTERNAME }
 
         # "hapus" ikut menghapus berkas .cmd ini: (goto) 2>nul mengakhiri batch tanpa membaca berkasnya lagi
         Set-Content -Path (Join-Path $RUMAH 'am-render.cmd') -Encoding Ascii -Value @(

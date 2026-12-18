@@ -1,4 +1,4 @@
-# Uji ujung pasang\am.ps1 dengan API palsu (Windows PowerShell 5.1), tanpa server sungguhan.
+﻿# Uji ujung pasang\am.ps1 dengan API palsu (Windows PowerShell 5.1), tanpa server sungguhan.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File uji\uji-pasang.ps1 -Rilis <folder aset rilis> [-Rumah <folder>]
 # -Rumah bawaan: folder baru berspasi di %TEMP%. Uji ini menambah pintasan Startup dan PATH pengguna lalu
 # menghapusnya lagi lewat "am-render hapus".
@@ -83,11 +83,24 @@ try {
     for ($i = 0; $i -lt 30 -and (Agen-Jalan); $i++) { Start-Sleep -Seconds 1 }
     if (Agen-Jalan) { Gagal 'agen masih jalan setelah 401' }
 
-    Write-Host '== pasang ulang dengan kode salah (bundel tidak diunduh ulang)'
-    $akhir = Pasang 'SALAH' "$K\pasang2.txt"
-    if ($akhir -ne 'AM-RENDER-GAGAL Kode salah atau sudah diganti') { Gagal "pesan kode salah tidak sesuai: $akhir" }
-    if (-not (Select-String -Path "$K\pasang2.txt" -SimpleMatch 'AbsentMotion sudah terpasang' -Quiet)) { Gagal 'bundel diunduh ulang' }
+    Write-Host '== jalankan lagi dengan kode lama (perintah yang sama): sambungan lama dipakai, tanpa perangkat ganda'
+    $akhir = Pasang 'SUDAHDIPAKAI' "$K\pasang-kode-lama.txt"
+    if (-not $akhir.StartsWith('AM-RENDER-SIAP ')) { Gagal "kode lama + agen.json sah harus tetap siap: $akhir" }
+    if (-not (Select-String -Path "$K\pasang-kode-lama.txt" -SimpleMatch 'kode tidak dipakai' -Quiet)) { Gagal 'tidak ada kabar kode tidak dipakai' }
+    if ((Get-Content "$K\catatan.json" -Raw) -notmatch '"sambung": 1[,}]') { Gagal 'sambung dipanggil lagi (perangkat ganda)' }
+    for ($i = 0; $i -lt 30 -and (Agen-Jalan); $i++) { Start-Sleep -Seconds 1 }
 
+    Write-Host '== perangkat dihapus + kode salah: gagal sebelum unduhan besar, dengan petunjuk minta kode baru'
+    Set-Content -Path "$K\dihapus" -Value ''
+    $akhir = Pasang 'SALAH' "$K\pasang2.txt"
+    if ($akhir -ne 'AM-RENDER-GAGAL Kode salah atau sudah diganti. Kode berlaku 10 menit dan sekali pakai: minta kode baru (ketik .amsetup di WhatsApp, atau salin dari panel) lalu jalankan lagi. Yang sudah diunduh tidak diunduh ulang') { Gagal "pesan kode salah tidak sesuai: $akhir" }
+    if (Select-String -Path "$K\pasang2.txt" -Pattern 'AbsentMotion|ffmpeg' -Quiet) { Gagal 'sambung harus dicoba sebelum unduhan ffmpeg/AbsentMotion' }
+
+    Write-Host '== perangkat dihapus + kode baru: tersambung lagi'
+    $akhir = Pasang 'UJI' "$K\pasang-baru.txt"
+    if (-not $akhir.StartsWith('AM-RENDER-SIAP ')) { Gagal "kode baru setelah dihapus harus siap: $akhir" }
+    if ((Get-Content "$K\catatan.json" -Raw) -notmatch '"sambung": 2[,}]') { Gagal 'sambung harus dipanggil sekali lagi' }
+    for ($i = 0; $i -lt 30 -and (Agen-Jalan); $i++) { Start-Sleep -Seconds 1 }
     Write-Host '== hapus'
     Write-Host (Jalankan-Cmd @('hapus'))
     if (Test-Path $Rumah) { Gagal "$Rumah masih ada" }

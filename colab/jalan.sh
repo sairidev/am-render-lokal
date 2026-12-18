@@ -36,7 +36,9 @@ fi
 AM_RUMAH="$RUMAH" bash "$T/am.sh" "$KODE" 2>&1 | tee "$T/hasil.txt"
 k=${PIPESTATUS[0]}
 if [ "$k" != 0 ]; then
-  if grep -q 'kode perangkat tidak ada' "$T/hasil.txt"; then
+  if grep -q 'kode perangkat tidak ada\|sudah dihapus dari daftar\|Kode salah' "$T/hasil.txt"; then
+    # sambungan di Drive sudah mati (perangkat dihapus) atau kodenya salah: jangan dipakai lagi di sesi berikutnya
+    grep -q 'sudah dihapus dari daftar' "$T/hasil.txt" && drive_ada && rm -f "$DRIVE/agen.json"
     echo "Isi KODE di atas dengan kode dari pesan bot (ketik .amsetup di WhatsApp), lalu jalankan sel ini lagi."
   fi
   exit "$k"
@@ -51,6 +53,15 @@ echo "Biarkan sel ini tetap berjalan. Kalau sel dihentikan atau sesi Colab mati,
 while :; do
   echo "== status $(date +%H:%M:%S)"
   "$AR" status
+  # agen berhenti sendiri kalau perangkat dihapus dari daftar (atau kode owner diganti): jelaskan, lalu selesai
+  if ! "$AR" hidup; then
+    "$AR" cek >/dev/null 2>&1
+    if [ $? = 3 ]; then
+      drive_ada && rm -f "$DRIVE/agen.json"
+      echo "AM-RENDER-GAGAL Perangkat ini sudah dihapus dari daftar. Isi KODE di atas dengan kode baru dari pesan bot (ketik .amsetup di WhatsApp), lalu jalankan sel ini lagi."
+      exit 3
+    fi
+  fi
   [ "$JEDA" -gt 0 ] 2>/dev/null || break
   sleep "$JEDA"
 done
