@@ -2,12 +2,12 @@
 
 Render proyek Alight Motion di perangkat sendiri (HP lewat Termux, atau PC) memakai mesin
 [AbsentMotion](https://github.com/Comett1225/AbsentMotion) 5.6.4, tersambung ke bot WhatsApp
-SairiHost. Render di perangkat sendiri gratis (kuota API tidak dipotong).
+SairiHost. Render di perangkat sendiri gratis (kuota API dan kredit render tidak dipotong).
 
 ## Pasang
 
-Ambil perintah lengkap (berisi kode perangkat) dari panel bot: menu Alight Motion, bagian
-render di perangkat sendiri. Bentuknya:
+Ambil perintah lengkap (berisi kode perangkat) dari bot: ketik `.amsetup` di WhatsApp (kode
+sekali pakai, 10 menit), atau dari panel bot menu Alight Motion. Bentuknya:
 
 - Termux (HP Android arm64), Linux x64/arm64, Mac:
 
@@ -16,6 +16,11 @@ render di perangkat sendiri. Bentuknya:
 - Windows 10/11 (PowerShell):
 
       $env:AM_KODE='KODE'; irm https://sairihost.com/am.ps1 | iex
+
+- Google Colab (tanpa memasang apa pun di perangkat): buka
+  [colab/AmRender.ipynb](https://colab.research.google.com/github/sairidev/am-render-lokal/blob/main/colab/AmRender.ipynb),
+  isi KODE, lalu jalankan sel. Sambungan disimpan di Google Drive, jadi sesi berikutnya tanpa kode.
+  Sesi Colab gratis bisa mati sendiri; render menunggu sampai sel dijalankan lagi.
 
 Baris terakhir `AM-RENDER-SIAP <nama>` berarti perangkat sudah tersambung dan agen jalan di
 latar. Di Termux, semuanya dipasang di Debian (proot-distro); biarkan Termux tetap terbuka
@@ -37,6 +42,7 @@ Setelah `hapus`, hapus juga perangkatnya dari panel.
 - `AmRender.java`: membaca adegan XML lalu mengirim frame BGRA ke stdout (untuk ffmpeg).
 - `pasang/`: `am.sh` + `am-render` (Termux/Linux/Mac), `am.ps1` + `am-render.ps1` (Windows).
 - `bangun/`: `rilis.sh` (aset rilis + SHA256SUMS), `arm64.sh` (bundel AbsentMotion linux-arm64 dari sumber).
+- `colab/`: notebook Google Colab dan isi selnya (`jalan.sh`).
 - `uji/`: uji kelayakan render lintas sistem, uji agen dan uji pasang dengan API palsu (`api-palsu.py`).
 
 Semua unduhan (bundel, Java Temurin, ffmpeg Windows) diperiksa sha256 sebelum dibongkar.

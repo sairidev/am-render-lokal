@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pasang am-render: render proyek Alight Motion di perangkat sendiri (gratis), tersambung ke SairiHost.
 #   curl -fsSL https://sairihost.com/am | bash -s KODE
+# Tanpa KODE: dipakai lagi sambungan yang sudah ada (~/.am-render/agen.json), mis. sesi Google Colab baru.
 # Untuk Termux (HP Android), Linux x64/arm64, dan Mac. Windows: am.ps1.
 # Kode diambil dari panel bot (menu Alight Motion > Render di perangkat sendiri).
 # Baris terakhir selalu salah satu dari:
@@ -8,7 +9,7 @@
 #   AM-RENDER-GAGAL <alasan>
 # Env (untuk uji): AM_API, AM_RILIS, AM_RESMI (rilis AbsentMotion), AM_TEMURIN (API Adoptium), AM_NAMA, AM_RUMAH.
 
-VERSI=0.1.1
+VERSI=0.2.0
 AM_VERSI=5.6.4
 RILIS=${AM_RILIS:-https://github.com/sairidev/am-render-lokal/releases/download/v$VERSI}
 RESMI=${AM_RESMI:-https://github.com/Comett1225/AbsentMotion/releases/download/v$AM_VERSI}
@@ -158,8 +159,19 @@ pasang_java() { # os arch
   fi
 }
 
+TANPA_KODE="kode perangkat tidak ada. Salin perintah lengkap dari panel"
+
+# agen.json berisi token: perangkat ini sudah pernah tersambung (mis. sesi Colab baru dari Google Drive)
+punya_token() { grep -q '"token"' "$1" 2>/dev/null; }
+
 sambung() {
   local out k pesan
+  if [ -z "$KODE" ]; then
+    NAMA_AKHIR=$("$AKAR/jre-agen/bin/java" -jar "$AKAR/am-agen.jar" status 2>/dev/null | sed -n 's/^Perangkat: \(.*\) (.*)$/\1/p' | head -n 1)
+    [ -n "$NAMA_AKHIR" ] || NAMA_AKHIR="perangkat ini"
+    echo "Sudah tersambung sebelumnya, sambungan lama dipakai lagi."
+    return 0
+  fi
   if [ -n "$NAMA" ]; then
     out=$("$AKAR/jre-agen/bin/java" -jar "$AKAR/am-agen.jar" sambung "$KODE" --api "$API" --nama "$NAMA" 2>&1)
   else
@@ -189,6 +201,7 @@ dalam() {
     *) gagal "prosesor $(uname -m) belum didukung (perlu 64-bit: x86_64 atau arm64)" ;;
   esac
   RUMAH=${AM_RUMAH:-$HOME/.am-render}
+  [ -n "$KODE" ] || punya_token "$RUMAH/agen.json" || gagal "$TANPA_KODE"
   AKAR="$RUMAH/app"
   T="$RUMAH/.unduh"
   export AM_RUMAH="$RUMAH" AM_AKAR="$AKAR"
@@ -227,6 +240,10 @@ dalam() {
 luar_termux() {
   set -o pipefail
   [ "$(uname -m)" = aarch64 ] || gagal "HP ini bukan arm64 ($(uname -m)), belum didukung"
+  if [ -z "$KODE" ]; then
+    command -v proot-distro >/dev/null 2>&1 && proot-distro login debian -- grep -q '"token"' /root/.am-render/agen.json >/dev/null 2>&1 ||
+      gagal "$TANPA_KODE"
+  fi
   info "pasang proot-distro"
   command -v proot-distro >/dev/null 2>&1 || pkg install -y proot-distro >/dev/null || gagal "pkg install proot-distro gagal (coba: pkg update, lalu ulangi)"
   if ! proot-distro login debian -- true >/dev/null 2>&1; then
@@ -241,7 +258,7 @@ luar_termux() {
   rm -rf "$K" && mkdir -p "$K" || gagal "tidak bisa membuat folder $K"
   trap 'rm -rf "$K"' EXIT
   {
-    declare -p VERSI AM_VERSI RILIS RESMI ADOPTIUM API KODE NAMA
+    declare -p VERSI AM_VERSI RILIS RESMI ADOPTIUM API KODE NAMA TANPA_KODE
     declare -f
     echo 'export AM_TERMUX=1 AM_PASANG_DIR=/am-pasang'
     echo 'dalam'
@@ -288,8 +305,8 @@ EOF
 KODE=$(printf '%s' "${1:-${AM_KODE:-}}" | tr -d '[:space:]' | tr 'a-z' 'A-Z')
 NAMA=${AM_NAMA:-}
 NAMA_AKHIR=""
+# Kode boleh kosong kalau perangkat ini sudah pernah tersambung (dicek di dalam(), sebelum mengunduh apa pun)
 case "$KODE" in
-  "") gagal "kode perangkat tidak ada. Salin perintah lengkap dari panel" ;;
   *[!A-Z0-9]*) gagal "kode perangkat tidak valid. Salin perintah lengkap dari panel" ;;
 esac
 # stdin dialihkan supaya perintah di dalam tidak memakan sisa skrip saat dijalankan lewat "curl | bash"

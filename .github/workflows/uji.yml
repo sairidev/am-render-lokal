@@ -249,6 +249,36 @@ jobs:
             bash /repo/uji/uji-pasang.sh /repo/rilis-uji' | tee termux-pasang.txt
           tail -n 1 termux-pasang.txt | grep -q PASANG-OK
 
+  colab:
+    needs: pasang-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rilis-uji-x64
+          path: rilis-uji
+
+      - name: Notebook sah dan memanggil colab/jalan.sh
+        run: |
+          python3 - <<'EOF'
+          import json
+          nb = json.load(open('colab/AmRender.ipynb'))
+          kode = ''.join(nb['cells'][1]['source'])
+          assert '#@param' in kode and 'colab/jalan.sh' in kode and 'drive.mount' in kode, kode
+          print('notebook OK')
+          EOF
+
+      - name: Uji colab/jalan.sh sebagai root (seperti Colab, docker ubuntu:22.04)
+        run: |
+          docker run --rm -v "$PWD:/repo" -e AM_UJI_HOME=/root ubuntu:22.04 bash -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq >/dev/null && apt-get install -y -qq python3 >/dev/null
+            bash /repo/uji/uji-colab.sh /repo/rilis-uji' | tee colab.txt
+          tail -n 1 colab.txt | grep -q COLAB-OK
+
   pasang-windows:
     needs: pasang-linux
     runs-on: windows-latest
@@ -272,7 +302,7 @@ jobs:
 
   rilis:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [agen, agen-arm64, pasang-linux, pasang-windows]
+    needs: [agen, agen-arm64, pasang-linux, pasang-windows, colab]
     runs-on: ubuntu-latest
     permissions:
       contents: write

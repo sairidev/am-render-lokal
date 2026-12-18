@@ -59,6 +59,24 @@ echo "== agen berhenti sendiri setelah perangkat dihapus (API menjawab 401)"
 for _ in $(seq 30); do "$AR" hidup || break; sleep 1; done
 if "$AR" hidup; then echo "agen masih jalan setelah 401"; exit 1; fi
 
+echo "== jalankan lagi tanpa kode: agen.json sah dipakai lagi (sesi Colab baru), tanpa perangkat ganda"
+sha_agen=$(sha256sum "$HOME/.am-render/agen.json" | awk '{print $1}')
+set +e
+bash -s < "$REPO/pasang/am.sh" > "$K/pasang-ulang.txt" 2>&1
+set -e
+cat "$K/pasang-ulang.txt"
+akhir=$(tail -n 1 "$K/pasang-ulang.txt")
+if [ -n "${AM_TERMUX:-}" ]; then
+  case "$akhir" in "AM-RENDER-DALAM-OK "?*) ;; *) echo "baris akhir tanpa kode salah: $akhir"; exit 1 ;; esac
+else
+  case "$akhir" in "AM-RENDER-SIAP "?*) ;; *) echo "baris akhir tanpa kode salah: $akhir"; exit 1 ;; esac
+fi
+[ "$(sha256sum "$HOME/.am-render/agen.json" | awk '{print $1}')" = "$sha_agen" ] || { echo "agen.json berubah"; exit 1; }
+grep -q '"sambung": 1[,}]' "$K/catatan.json" || { echo "sambung dipanggil lagi (perangkat ganda)"; cat "$K/catatan.json"; exit 1; }
+st=$("$AR" status 2>&1 || true)
+case "$st" in "Perangkat: "*) ;; *) echo "status tidak menampilkan perangkat: $st"; exit 1 ;; esac
+for _ in $(seq 30); do "$AR" hidup || break; sleep 1; done
+
 echo "== pasang ulang dengan kode salah (bundel tidak diunduh ulang)"
 set +e
 bash -s SALAH < "$REPO/pasang/am.sh" > "$K/pasang2.txt" 2>&1
@@ -71,4 +89,12 @@ echo "== hapus"
 "$AR" hapus
 [ ! -e "$HOME/.am-render" ] || { echo "~/.am-render masih ada"; exit 1; }
 [ ! -e "$HOME/.local/bin/am-render" ] || { echo "~/.local/bin/am-render masih ada"; exit 1; }
+
+echo "== tanpa kode dan belum pernah tersambung: gagal cepat, tanpa unduh"
+set +e
+bash -s < "$REPO/pasang/am.sh" > "$K/pasang3.txt" 2>&1
+set -e
+cat "$K/pasang3.txt"
+[ "$(tail -n 1 "$K/pasang3.txt")" = "AM-RENDER-GAGAL kode perangkat tidak ada. Salin perintah lengkap dari panel" ] || { echo "pesan tanpa kode tidak sesuai"; exit 1; }
+[ ! -e "$HOME/.am-render" ] || { echo "~/.am-render dibuat padahal tanpa kode"; exit 1; }
 echo "PASANG-OK"

@@ -34,7 +34,7 @@ import java.util.zip.ZipInputStream;
  * Data agen: ~/.am-render (env AM_RUMAH): agen.json, status.json, log.txt, kerja/.
  */
 public class AmAgen {
-    static final String VERSI = "0.1.1";
+    static final String VERSI = "0.2.0";
     static final String API_BAWAAN = "https://api.sairihost.com";
     static final int BAGIAN = 8 << 20;
     static final int KABAR_DETIK = 15;

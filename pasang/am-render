@@ -142,7 +142,7 @@ case "${1:-}" in
   hapus) hapus ;;
   hidup) hidup ;;
   jalan-ulang) jalan_ulang ;;
-  versi) echo "am-render 0.1.0"; "$JAVA" -jar "$JAR" versi ;;
+  versi) echo "am-render 0.2.0"; "$JAVA" -jar "$JAR" versi ;;
   *)
     echo "Pakai: am-render mulai | berhenti | status | log [-f] | hapus | versi"
     exit 2
