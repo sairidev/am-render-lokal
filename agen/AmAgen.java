@@ -286,9 +286,15 @@ public class AmAgen {
     }
 
     // ─── perintah ─────────────────────────────────────────────────────────────────
+    /** Folder data agen: AM_RUMAH, kalau kosong %LOCALAPPDATA%\am-render (Windows) atau ~/.am-render. */
+    static Path rumahBawaan(String amRumah, String localAppData, String home, boolean windows) {
+        if (amRumah != null && !amRumah.isBlank()) return Paths.get(amRumah);
+        if (windows && localAppData != null && !localAppData.isBlank()) return Paths.get(localAppData, "am-render");
+        return Paths.get(home, ".am-render");
+    }
+
     public static void main(String[] a) throws Exception {
-        String r = System.getenv("AM_RUMAH");
-        RUMAH = (r != null && !r.isBlank() ? Paths.get(r) : Paths.get(System.getProperty("user.home"), ".am-render")).toAbsolutePath();
+        RUMAH = rumahBawaan(System.getenv("AM_RUMAH"), System.getenv("LOCALAPPDATA"), System.getProperty("user.home"), WINDOWS).toAbsolutePath();
         Files.createDirectories(RUMAH);
         AKAR = akar();
         String cmd = a.length > 0 ? a[0] : "";

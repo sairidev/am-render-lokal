@@ -229,6 +229,12 @@ jobs:
             bash bangun/rilis.sh am-x64 rilis-uji
           fi
 
+      - uses: actions/upload-artifact@v4
+        if: matrix.arsitektur == 'x64'
+        with:
+          name: rilis-uji-x64
+          path: rilis-uji
+
       - name: Uji pasang (Linux biasa, pengguna bukan root + sudo)
         run: |
           bash uji/uji-pasang.sh rilis-uji | tee pasang.txt
@@ -242,6 +248,67 @@ jobs:
             apt-get update -qq >/dev/null && apt-get install -y -qq python3 >/dev/null
             bash /repo/uji/uji-pasang.sh /repo/rilis-uji' | tee termux-pasang.txt
           tail -n 1 termux-pasang.txt | grep -q PASANG-OK
+
+  pasang-windows:
+    needs: pasang-linux
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rilis-uji-x64
+          path: rilis-uji
+
+      - name: Uji pasang am.ps1 (PowerShell 5.1, folder berspasi)
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          powershell -NoProfile -ExecutionPolicy Bypass -File uji\uji-pasang.ps1 -Rilis rilis-uji -Rumah 'C:\am render uji\rumah' *> pasang-win.txt
+          $kode = $LASTEXITCODE
+          Get-Content pasang-win.txt
+          if ($kode -ne 0 -or (Get-Content pasang-win.txt | Select-Object -Last 1) -ne 'PASANG-OK') { throw "uji pasang Windows gagal ($kode)" }
+
+  rilis:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [agen, agen-arm64, pasang-linux, pasang-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Unduh dan periksa bundel arm64 (dibangun job arm64, rilis v0.0.1-uji)
+        run: |
+          mkdir -p unduh am-arm64
+          cd unduh
+          R=https://github.com/sairidev/am-render-lokal/releases/download/v0.0.1-uji
+          curl -fsSLO "$R/AbsentMotion-$AM_VERSI-linux-arm64.tar.gz"
+          curl -fsSLO "$R/SHA256SUMS.txt"
+          grep " AbsentMotion-$AM_VERSI-linux-arm64.tar.gz\$" SHA256SUMS.txt | sha256sum -c -
+          tar -xzf "AbsentMotion-$AM_VERSI-linux-arm64.tar.gz" -C ../am-arm64
+
+      - name: Siapkan aset rilis
+        run: |
+          versi="${GITHUB_REF_NAME#v}"
+          grep -q "^VERSI=$versi\$" pasang/am.sh || { echo "VERSI di am.sh bukan $versi"; exit 1; }
+          grep -q "\$VERSI = '$versi'" pasang/am.ps1 || { echo "VERSI di am.ps1 bukan $versi"; exit 1; }
+          bash bangun/rilis.sh am-arm64 rilis "unduh/AbsentMotion-$AM_VERSI-linux-arm64.tar.gz"
+          ls -l rilis
+
+      - name: Terbitkan rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "am-render $GITHUB_REF_NAME" \
+            --notes "Render proyek Alight Motion di perangkat sendiri (Termux, Linux, Mac, Windows), tersambung ke SairiHost. Pasang dengan perintah dari panel bot: \`curl -fsSL https://sairihost.com/am | bash -s KODE\` atau \`\$env:AM_KODE='KODE'; irm https://sairihost.com/am.ps1 | iex\`. Mesin render: AbsentMotion $AM_VERSI (Apache-2.0, lihat NOTICE); bundel arm64 dibangun dari sumber tanpa perubahan kode."
+          gh release upload "$GITHUB_REF_NAME" --clobber rilis/*
 
   arm64:
     needs: x64

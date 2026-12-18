@@ -37,6 +37,11 @@ public class UjiAgen {
         cek(!AmAgen.namaAman("C:/x"), "namaAman tolak huruf drive");
         cek(AmAgen.namaAman("m/kotak.png") && AmAgen.namaAman("adegan.xml"), "namaAman terima nama biasa");
 
+        // folder data bawaan
+        cek(AmAgen.rumahBawaan("/x/r", "C:\\L", "/h", true).toString().equals(java.nio.file.Paths.get("/x/r").toString()), "rumahBawaan: AM_RUMAH menang");
+        cek(AmAgen.rumahBawaan(null, "C:\\L", "/h", true).equals(java.nio.file.Paths.get("C:\\L", "am-render")), "rumahBawaan: Windows -> %LOCALAPPDATA%\\am-render");
+        cek(AmAgen.rumahBawaan("", null, "/h", false).equals(java.nio.file.Paths.get("/h", ".am-render")), "rumahBawaan: lainnya -> ~/.am-render");
+
         // java untuk render: jre/ dulu, lalu runtime bundel, lalu jre-agen/ (bundel x64 resmi tidak punya bin/java)
         java.nio.file.Path akar = java.nio.file.Files.createTempDirectory("uji-akar");
         AmAgen.AKAR = akar;

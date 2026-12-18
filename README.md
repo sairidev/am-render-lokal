@@ -1,17 +1,45 @@
 # am-render-lokal
 
 Render proyek Alight Motion di perangkat sendiri (HP lewat Termux, atau PC) memakai mesin
-[AbsentMotion](https://github.com/Comett1225/AbsentMotion) 5.6.4.
+[AbsentMotion](https://github.com/Comett1225/AbsentMotion) 5.6.4, tersambung ke bot WhatsApp
+SairiHost. Render di perangkat sendiri gratis (kuota API tidak dipotong).
 
-Status: **tahap uji kelayakan.** Repo ini baru berisi uji apakah mesin render menghasilkan
-gambar yang sama di Linux x64, Linux arm64 (dasar Termux), Windows, dan Mac.
+## Pasang
 
-## Isi
+Ambil perintah lengkap (berisi kode perangkat) dari panel bot: menu Alight Motion, bagian
+render di perangkat sendiri. Bentuknya:
 
+- Termux (HP Android arm64), Linux x64/arm64, Mac:
+
+      curl -fsSL https://sairihost.com/am | bash -s KODE
+
+- Windows 10/11 (PowerShell):
+
+      $env:AM_KODE='KODE'; irm https://sairihost.com/am.ps1 | iex
+
+Baris terakhir `AM-RENDER-SIAP <nama>` berarti perangkat sudah tersambung dan agen jalan di
+latar. Di Termux, semuanya dipasang di Debian (proot-distro); biarkan Termux tetap terbuka
+(boleh di belakang).
+
+## Perintah
+
+    am-render status     tersambung atau tidak, sedang merender apa
+    am-render log [-f]   catatan agen
+    am-render berhenti   matikan agen
+    am-render mulai      nyalakan agen lagi
+    am-render hapus      hapus semua berkas am-render dari perangkat ini
+
+Setelah `hapus`, hapus juga perangkatnya dari panel.
+
+## Isi repo
+
+- `agen/AmAgen.java`: agen perangkat (`am-agen.jar`): sambung, ambil kerja, render paralel, unggah.
 - `AmRender.java`: membaca adegan XML lalu mengirim frame BGRA ke stdout (untuk ffmpeg).
-- `uji/adegan.xml`: adegan uji buatan sendiri (720x1280, 30 fps, 1 detik).
-- `uji/render-uji.sh <folder-AbsentMotion> <folder-keluar>`: render frame 0, 15, 29.
-- `uji/banding.py a.png b.png --min 35`: bandingkan dua gambar (PSNR).
+- `pasang/`: `am.sh` + `am-render` (Termux/Linux/Mac), `am.ps1` + `am-render.ps1` (Windows).
+- `bangun/`: `rilis.sh` (aset rilis + SHA256SUMS), `arm64.sh` (bundel AbsentMotion linux-arm64 dari sumber).
+- `uji/`: uji kelayakan render lintas sistem, uji agen dan uji pasang dengan API palsu (`api-palsu.py`).
+
+Semua unduhan (bundel, Java Temurin, ffmpeg Windows) diperiksa sha256 sebelum dibongkar.
 
 ## Lisensi
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Siapkan aset rilis am-render ke satu folder, lengkap dengan SHA256SUMS.txt.
 #   bash bangun/rilis.sh <folder bundel AbsentMotion (berisi lib/app)> <folder keluar> [bundel-arm64.tar.gz]
-# Isi: am-agen.jar, AmRender-kelas.zip, am.sh, am-render, am.ps1 (kalau ada), bongkar-ampack.ps1, [bundel arm64].
-# Perlu JDK 21+ (javac, jar) dan zip.
+# Isi: am-agen.jar, AmRender-kelas.zip, am.sh, am-render, am.ps1, am-render.ps1, bongkar-ampack.ps1, [bundel arm64].
+# Perlu JDK 21+ (javac, jar).
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 AM=$(cd "$1" && pwd)
@@ -19,10 +19,10 @@ rm -f "$OUT/am-agen.jar" "$OUT/AmRender-kelas.zip"
 jar cfm "$OUT/am-agen.jar" "$T/m.txt" -C "$T/agen" .
 
 javac -nowarn --release 21 -d "$T/kelas" -cp "$app/*" "$REPO/AmRender.java"
-(cd "$T/kelas" && zip -q -r "$OUT/AmRender-kelas.zip" .)
+jar cfM "$OUT/AmRender-kelas.zip" -C "$T/kelas" .
 
 cp "$REPO/pasang/am.sh" "$REPO/pasang/am-render" "$REPO/uji/bongkar-ampack.ps1" "$OUT/"
-if [ -f "$REPO/pasang/am.ps1" ]; then cp "$REPO/pasang/am.ps1" "$OUT/"; fi
+for f in am.ps1 am-render.ps1; do if [ -f "$REPO/pasang/$f" ]; then cp "$REPO/pasang/$f" "$OUT/"; fi; done
 if [ -n "${3:-}" ]; then cp "$3" "$OUT/"; fi
 
 (cd "$OUT" && rm -f SHA256SUMS.txt && for f in *; do sha256sum "$f"; done > "$T/sums" && mv "$T/sums" SHA256SUMS.txt)
